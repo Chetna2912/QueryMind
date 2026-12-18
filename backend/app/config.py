@@ -20,9 +20,9 @@ class Settings(BaseSettings):
     database_url: str = (
         "postgresql://querymind:querymind_dev@localhost:5432/querymind"
     )
-    openai_api_key: str = ""
-    openai_base_url: str = "https://api.openai.com/v1"
-    openai_model: str = "gpt-4o-mini"
+    openrouter_api_key: str = ""
+    openai_base_url: str = "https://openrouter.ai/api/v1"
+    openai_model: str = "z-ai/glm-5.3:free"
 
     mcp_mode: str = "local"  # local | stdio
     mcp_server_command: str = "python"

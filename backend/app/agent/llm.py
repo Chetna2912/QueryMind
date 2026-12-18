@@ -28,11 +28,11 @@ def extract_json(text: str) -> Dict[str, Any]:
 class LLMClient:
     def __init__(self, settings: Settings) -> None:
         self.settings = settings
-        self.enabled = bool(settings.openai_api_key)
+        self.enabled = bool(settings.openrouter_api_key)
         self._client: Optional[AsyncOpenAI] = None
         if self.enabled:
             self._client = AsyncOpenAI(
-                api_key=settings.openai_api_key,
+                api_key=settings.openrouter_api_key,
                 base_url=settings.openai_base_url,
             )
 
@@ -44,7 +44,7 @@ class LLMClient:
     ) -> Dict[str, Any]:
         if not self.enabled or self._client is None:
             raise RuntimeError(
-                "OPENAI_API_KEY is not configured. Set it in backend/.env to enable the agent."
+                "OPENROUTER_API_KEY is not configured. Set it in backend/.env to enable the agent."
             )
         resp = await self._client.chat.completions.create(
             model=self.settings.openai_model,
@@ -60,7 +60,7 @@ class LLMClient:
 
     async def chat_text(self, system: str, user: str, temperature: float = 0.2) -> str:
         if not self.enabled or self._client is None:
-            raise RuntimeError("OPENAI_API_KEY is not configured.")
+            raise RuntimeError("OPENROUTER_API_KEY is not configured.")
         resp = await self._client.chat.completions.create(
             model=self.settings.openai_model,
             temperature=temperature,

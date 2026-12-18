@@ -1,3 +1,13 @@
+---
+title: QueryMind
+emoji: 📊
+colorFrom: blue
+colorTo: indigo
+sdk: docker
+app_port: 7860
+pinned: false
+---
+
 # QueryMind
 
 **Ask your PostgreSQL database a question in plain English and get back SQL, charts, and insights.**
@@ -92,7 +102,7 @@ QueryMind removes the SQL barrier while keeping the database safe and the proces
 | --- | --- |
 | **Frontend** | React 18, TypeScript, Vite, Tailwind CSS, Recharts, Framer Motion |
 | **Backend** | Python, FastAPI, asyncio, Server-Sent Events (SSE) |
-| **AI / LLM** | OpenAI-compatible API (default model `gpt-4o-mini`) |
+| **AI / LLM** | OpenRouter-compatible API (default model `z-ai/glm-5.3:free`) |
 | **Tooling protocol** | Model Context Protocol (MCP) Python SDK (FastMCP) |
 | **Database** | PostgreSQL 16 with a dedicated read-only role |
 | **Infrastructure** | Docker Compose |
@@ -135,12 +145,20 @@ QueryMind executes LLM-generated SQL, so protections are layered:
 
 ## Getting Started
 
+### Run on Hugging Face Spaces
+
+This repository is configured as a Docker Space. It builds and serves the frontend and API together, starts a local PostgreSQL database, and seeds demo data the first time the Space starts. The database is ephemeral; it is re-created if the Space's storage is reset.
+
+To enable natural-language queries, add an `OPENROUTER_API_KEY` secret in the Space's **Settings → Variables and secrets**. The app and seeded database can start without this key, but query generation requires it. The default model is the free OpenRouter model `z-ai/glm-5.3:free`; free model availability and rate limits are controlled by OpenRouter.
+
+### Run locally
+
 ### Prerequisites
 
 - Docker Desktop / Docker Compose
 - Python 3.11+
 - Node.js 18+
-- An OpenAI-compatible API key
+- An [OpenRouter API key](https://openrouter.ai/keys) (free models are subject to provider availability and rate limits)
 
 ### 1. Database
 
@@ -174,7 +192,7 @@ python test_guardrails.py
 ```bash
 cd backend
 cp .env.example .env
-# Edit .env and set OPENAI_API_KEY
+# Edit .env and set OPENROUTER_API_KEY
 pip install -r requirements.txt
 uvicorn app.main:app --reload --port 8000
 ```
@@ -200,8 +218,9 @@ Each package has its own `.env.example`. Common settings:
 | --- | --- | --- |
 | `DATABASE_URL` | Admin connection URL, used for seeding and CSV ingest (`querymind` user) | n/a |
 | `READONLY_DATABASE_URL` | Connection URL for app/MCP queries (`querymind_readonly`) | n/a |
-| `OPENAI_API_KEY` | LLM API key | n/a |
-| `OPENAI_MODEL` | Model for SQL generation and synthesis | `gpt-4o-mini` |
+| `OPENROUTER_API_KEY` | OpenRouter API key | n/a |
+| `OPENAI_BASE_URL` | OpenAI-compatible API endpoint | `https://openrouter.ai/api/v1` |
+| `OPENAI_MODEL` | Model for SQL generation and synthesis | `z-ai/glm-5.3:free` |
 | `MCP_MODE` | `local` (in-process) or `stdio` (separate MCP server) | `local` |
 | `MAX_RETRIES` | Self-correction attempts | `3` |
 | `STATEMENT_TIMEOUT_MS` | Query timeout in milliseconds | `10000` |
@@ -226,7 +245,7 @@ Each package has its own `.env.example`. Common settings:
 
 ## Evaluation
 
-The `/eval` directory contains a 50-question benchmark that measures how much self-correction improves accuracy over single-shot generation (Pass@1). It requires a seeded database and `OPENAI_API_KEY`.
+The `/eval` directory contains a 50-question benchmark that measures how much self-correction improves accuracy over single-shot generation (Pass@1). It requires a seeded database and `OPENROUTER_API_KEY`.
 
 ```bash
 cd eval
@@ -261,7 +280,7 @@ python run_eval.py --limit 5
 | --- | --- |
 | Backend can't connect to the database | Check `docker compose ps` in `/db` and verify the URLs in `backend/.env` |
 | Queries fail with permission errors | Confirm `init_readonly.sql` ran and `READONLY_DATABASE_URL` uses `querymind_readonly` |
-| Auth errors from the LLM | Check `OPENAI_API_KEY` in `backend/.env` |
+| Auth errors from the LLM | Check `OPENROUTER_API_KEY` in `backend/.env` |
 | Frontend can't reach the API | Make sure the backend is on port `8000`, or set `VITE_API_BASE` |
 | Queries time out | Raise `STATEMENT_TIMEOUT_MS`, or narrow the question |
 

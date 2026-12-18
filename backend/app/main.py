@@ -8,7 +8,8 @@ from typing import Any, Dict, List, Optional
 
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import StreamingResponse
+from fastapi.responses import FileResponse, StreamingResponse
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from app.agent.orchestrator import (
@@ -23,6 +24,7 @@ from app.mcp_client import get_mcp_tools
 from app.models import QueryRequest, QueryResult, SchemaResponse, SchemaTableSummary
 
 settings = get_settings()
+frontend_dist = Path(__file__).resolve().parents[2] / "frontend" / "dist"
 
 app = FastAPI(
     title="QueryMind API",
@@ -37,6 +39,9 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+if frontend_dist.is_dir() and (frontend_dist / "assets").is_dir():
+    app.mount("/assets", StaticFiles(directory=frontend_dist / "assets"), name="assets")
 
 
 class EvalRunRequest(BaseModel):
@@ -63,7 +68,7 @@ async def health() -> Dict[str, Any]:
         "status": "ok",
         "mcp_mode": settings.mcp_mode,
         "model": settings.openai_model,
-        "llm_configured": bool(settings.openai_api_key),
+        "llm_configured": bool(settings.openrouter_api_key),
     }
 
 
@@ -223,5 +228,8 @@ async def api_ingest_upload(
 
 
 @app.get("/")
-async def root() -> Dict[str, str]:
+async def root() -> Any:
+    index = frontend_dist / "index.html"
+    if index.is_file():
+        return FileResponse(index)
     return {"service": "QueryMind", "docs": "/docs"}
