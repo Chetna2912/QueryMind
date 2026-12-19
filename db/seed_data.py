@@ -90,7 +90,17 @@ CHANNEL_WEIGHTS = [0.45, 0.30, 0.15, 0.10]
 
 
 def connect(url: str):
-    return psycopg2.connect(url)
+    options = {}
+    for parameter, environment_variable in (
+        ("host", "PGHOST"),
+        ("user", "PGUSER"),
+        ("dbname", "PGDATABASE"),
+        ("password", "PGPASSWORD"),
+    ):
+        value = os.getenv(environment_variable)
+        if value:
+            options[parameter] = value
+    return psycopg2.connect(url, **options)
 
 
 def wipe(cur) -> None:
@@ -299,11 +309,55 @@ def main() -> None:
     end = date.today()
     start = end - timedelta(days=30 * args.months)
 
-    print(f"Connecting to {args.url.split('@')[-1]} ...")
+    print("Connecting to the configured PostgreSQL database...")
     conn = connect(args.url)
     conn.autocommit = False
     try:
         with conn.cursor() as cur:
+            cur.execute(
+                """
+                CREATE SCHEMA IF NOT EXISTS querymind_internal;
+                CREATE TABLE IF NOT EXISTS querymind_internal.seed_state (
+                    seed_name TEXT PRIMARY KEY,
+                    completed_at TIMESTAMPTZ NOT NULL DEFAULT now()
+                )
+                """
+            )
+            cur.execute(
+                "SELECT 1 FROM querymind_internal.seed_state WHERE seed_name = %s",
+                ("sample_dataset_v1",),
+            )
+            if cur.fetchone():
+                conn.commit()
+                print("Seed data is already initialized; skipping.")
+                return
+
+            cur.execute(
+                """
+                SELECT
+                    (SELECT COUNT(*) FROM regions),
+                    (SELECT COUNT(*) FROM categories),
+                    (SELECT COUNT(*) FROM products),
+                    (SELECT COUNT(*) FROM customers),
+                    (SELECT COUNT(*) FROM orders),
+                    (SELECT COUNT(*) FROM order_items)
+                """
+            )
+            existing_counts = cur.fetchone()
+            if (
+                existing_counts[0] >= len(REGIONS)
+                and existing_counts[1] >= len(CATEGORIES)
+                and existing_counts[2] >= len(PRODUCTS)
+                and all(existing_counts[index] > 0 for index in range(3, 6))
+            ):
+                cur.execute(
+                    "INSERT INTO querymind_internal.seed_state (seed_name) VALUES (%s)",
+                    ("sample_dataset_v1",),
+                )
+                conn.commit()
+                print("Existing dataset detected; preserving it.")
+                return
+
             print("Wiping existing data...")
             wipe(cur)
             print("Seeding regions & categories...")
@@ -329,6 +383,11 @@ def main() -> None:
             n_orders = cur.fetchone()[0]
             cur.execute("SELECT COUNT(*) FROM order_items")
             n_items = cur.fetchone()[0]
+
+            cur.execute(
+                "INSERT INTO querymind_internal.seed_state (seed_name) VALUES (%s)",
+                ("sample_dataset_v1",),
+            )
 
         conn.commit()
         print("Seed complete:")

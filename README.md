@@ -145,11 +145,11 @@ QueryMind executes LLM-generated SQL, so protections are layered:
 
 ## Getting Started
 
-### Run on Hugging Face Spaces
+### Run as a Docker service (Render or Hugging Face Spaces)
 
-This repository is configured as a Docker Space. It builds and serves the frontend and API together, starts a local PostgreSQL database, and seeds demo data the first time the Space starts. The database is ephemeral; it is re-created if the Space's storage is reset.
+The Docker image builds and serves the frontend and API together with a local PostgreSQL database. PostgreSQL schema setup is safe to repeat, and demo data is seeded once; an interrupted seed is retried on the next start without leaving partial rows. FastAPI starts only after PostgreSQL is accepting authenticated connections and listens on the service's `PORT` (default `7860`). Database files are ephemeral unless the host is configured with persistent storage for PostgreSQL's data directory.
 
-To enable natural-language queries, add an `OPENROUTER_API_KEY` secret in the Space's **Settings → Variables and secrets**. The app and seeded database can start without this key, but query generation requires it. The default model is the free OpenRouter model `z-ai/glm-5.3:free`; free model availability and rate limits are controlled by OpenRouter.
+Set `OPENROUTER_API_KEY` as a secret in your hosting provider to enable natural-language queries. For production, also provide `POSTGRES_PASSWORD` and `READONLY_DATABASE_PASSWORD`; the application connection URLs are derived from these values unless explicitly set. Keep any explicitly configured `DATABASE_URL` and `READONLY_DATABASE_URL` pointed at this PostgreSQL database with matching credentials. The app and database can start without the OpenRouter key, but query generation requires it. The default model is the free OpenRouter model `z-ai/glm-5.3:free`; free model availability and rate limits are controlled by OpenRouter.
 
 ### Run locally
 

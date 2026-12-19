@@ -1,5 +1,10 @@
 -- QueryMind schema + read-only analyst role
--- Runs once on first Postgres container start.
+-- Applied on startup and safe to rerun.
+
+\if :{?readonly_password}
+\else
+\set readonly_password readonly_dev
+\endif
 
 CREATE EXTENSION IF NOT EXISTS "pgcrypto";
 
@@ -7,20 +12,20 @@ CREATE EXTENSION IF NOT EXISTS "pgcrypto";
 -- Tables
 -- ---------------------------------------------------------------------------
 
-CREATE TABLE regions (
+CREATE TABLE IF NOT EXISTS regions (
     region_id   SERIAL PRIMARY KEY,
     name        TEXT NOT NULL UNIQUE,
     country     TEXT NOT NULL,
     timezone    TEXT NOT NULL DEFAULT 'UTC'
 );
 
-CREATE TABLE categories (
+CREATE TABLE IF NOT EXISTS categories (
     category_id SERIAL PRIMARY KEY,
     name        TEXT NOT NULL UNIQUE,
     parent_id   INTEGER REFERENCES categories(category_id)
 );
 
-CREATE TABLE customers (
+CREATE TABLE IF NOT EXISTS customers (
     customer_id  SERIAL PRIMARY KEY,
     email        TEXT NOT NULL UNIQUE,
     full_name    TEXT NOT NULL,
@@ -31,7 +36,7 @@ CREATE TABLE customers (
     company      TEXT
 );
 
-CREATE TABLE products (
+CREATE TABLE IF NOT EXISTS products (
     product_id   SERIAL PRIMARY KEY,
     sku          TEXT NOT NULL UNIQUE,
     name         TEXT NOT NULL,
@@ -42,7 +47,7 @@ CREATE TABLE products (
     launched_at  DATE NOT NULL
 );
 
-CREATE TABLE orders (
+CREATE TABLE IF NOT EXISTS orders (
     order_id       SERIAL PRIMARY KEY,
     customer_id    INTEGER NOT NULL REFERENCES customers(customer_id),
     order_date     TIMESTAMPTZ NOT NULL,
@@ -53,7 +58,7 @@ CREATE TABLE orders (
     currency       TEXT NOT NULL DEFAULT 'USD'
 );
 
-CREATE TABLE order_items (
+CREATE TABLE IF NOT EXISTS order_items (
     order_item_id  SERIAL PRIMARY KEY,
     order_id       INTEGER NOT NULL REFERENCES orders(order_id) ON DELETE CASCADE,
     product_id     INTEGER NOT NULL REFERENCES products(product_id),
@@ -62,15 +67,15 @@ CREATE TABLE order_items (
     line_total     NUMERIC(14, 2) GENERATED ALWAYS AS (quantity * unit_price) STORED
 );
 
-CREATE INDEX idx_customers_region ON customers(region_id);
-CREATE INDEX idx_customers_signup ON customers(signup_date);
-CREATE INDEX idx_products_category ON products(category_id);
-CREATE INDEX idx_orders_customer ON orders(customer_id);
-CREATE INDEX idx_orders_date ON orders(order_date);
-CREATE INDEX idx_orders_region ON orders(region_id);
-CREATE INDEX idx_orders_status ON orders(status);
-CREATE INDEX idx_order_items_order ON order_items(order_id);
-CREATE INDEX idx_order_items_product ON order_items(product_id);
+CREATE INDEX IF NOT EXISTS idx_customers_region ON customers(region_id);
+CREATE INDEX IF NOT EXISTS idx_customers_signup ON customers(signup_date);
+CREATE INDEX IF NOT EXISTS idx_products_category ON products(category_id);
+CREATE INDEX IF NOT EXISTS idx_orders_customer ON orders(customer_id);
+CREATE INDEX IF NOT EXISTS idx_orders_date ON orders(order_date);
+CREATE INDEX IF NOT EXISTS idx_orders_region ON orders(region_id);
+CREATE INDEX IF NOT EXISTS idx_orders_status ON orders(status);
+CREATE INDEX IF NOT EXISTS idx_order_items_order ON order_items(order_id);
+CREATE INDEX IF NOT EXISTS idx_order_items_product ON order_items(product_id);
 
 -- ---------------------------------------------------------------------------
 -- Read-only analyst role (application connects as this user)
@@ -79,12 +84,25 @@ CREATE INDEX idx_order_items_product ON order_items(product_id);
 DO $$
 BEGIN
     IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'querymind_readonly') THEN
-        CREATE ROLE querymind_readonly LOGIN PASSWORD 'readonly_dev';
+        CREATE ROLE querymind_readonly LOGIN;
     END IF;
 END
 $$;
 
-GRANT CONNECT ON DATABASE querymind TO querymind_readonly;
+CREATE SCHEMA IF NOT EXISTS querymind_internal;
+REVOKE ALL ON SCHEMA querymind_internal FROM PUBLIC;
+REVOKE ALL ON SCHEMA querymind_internal FROM querymind_readonly;
+
+SELECT format(
+    'ALTER ROLE querymind_readonly WITH LOGIN PASSWORD %L',
+    :'readonly_password'
+) \gexec
+
+DO $$
+BEGIN
+    EXECUTE format('GRANT CONNECT ON DATABASE %I TO querymind_readonly', current_database());
+END
+$$;
 GRANT USAGE ON SCHEMA public TO querymind_readonly;
 GRANT SELECT ON ALL TABLES IN SCHEMA public TO querymind_readonly;
 GRANT SELECT ON ALL SEQUENCES IN SCHEMA public TO querymind_readonly;

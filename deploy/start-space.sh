@@ -1,5 +1,29 @@
 #!/bin/bash
-set -e
+set -Eeuo pipefail
+
+export POSTGRES_USER="${POSTGRES_USER:-querymind}"
+export POSTGRES_DB="${POSTGRES_DB:-querymind}"
+export POSTGRES_PASSWORD="${POSTGRES_PASSWORD:-querymind_dev}"
+export READONLY_DATABASE_PASSWORD="${READONLY_DATABASE_PASSWORD:-readonly_dev}"
+
+build_database_url() {
+    QUERYMIND_URL_ROLE="$1" /opt/venv/bin/python - <<'PY'
+import os
+from urllib.parse import quote
+
+database = quote(os.environ["POSTGRES_DB"], safe="")
+if os.environ["QUERYMIND_URL_ROLE"] == "readonly":
+    user = "querymind_readonly"
+    password = os.environ["READONLY_DATABASE_PASSWORD"]
+else:
+    user = os.environ["POSTGRES_USER"]
+    password = os.environ["POSTGRES_PASSWORD"]
+print(f"postgresql://{quote(user, safe='')}:{quote(password, safe='')}@127.0.0.1:5432/{database}")
+PY
+}
+
+export DATABASE_URL="${DATABASE_URL:-$(build_database_url write)}"
+export READONLY_DATABASE_URL="${READONLY_DATABASE_URL:-$(build_database_url readonly)}"
 
 /usr/local/bin/docker-entrypoint.sh postgres &
 postgres_pid=$!
@@ -14,7 +38,17 @@ cleanup() {
 }
 trap cleanup EXIT INT TERM
 
-until pg_isready -h 127.0.0.1 -U querymind -d querymind >/dev/null 2>&1; do
+postgres_ready=false
+for ((attempt = 1; attempt <= 120; attempt++)); do
+    if pg_isready -h 127.0.0.1 -U "$POSTGRES_USER" -d "$POSTGRES_DB" >/dev/null 2>&1 \
+        && PGPASSWORD="$POSTGRES_PASSWORD" psql \
+            -h 127.0.0.1 \
+            --username "$POSTGRES_USER" \
+            --dbname "$POSTGRES_DB" \
+            --command 'SELECT 1' >/dev/null 2>&1; then
+        postgres_ready=true
+        break
+    fi
     if ! kill -0 "$postgres_pid" 2>/dev/null; then
         echo "PostgreSQL exited before becoming ready" >&2
         exit 1
@@ -22,8 +56,29 @@ until pg_isready -h 127.0.0.1 -U querymind -d querymind >/dev/null 2>&1; do
     sleep 1
 done
 
+if [[ "$postgres_ready" != true ]]; then
+    echo "PostgreSQL did not become ready within 120 seconds" >&2
+    exit 1
+fi
+
+PGHOST=/var/run/postgresql \
+    PGUSER="$POSTGRES_USER" \
+    PGDATABASE="$POSTGRES_DB" \
+    psql \
+        --username "$POSTGRES_USER" \
+        --dbname "$POSTGRES_DB" \
+        --set ON_ERROR_STOP=1 \
+        --set readonly_password="$READONLY_DATABASE_PASSWORD" \
+        --file /app/db/init_readonly.sql
+
+PGHOST=/var/run/postgresql \
+    PGUSER="$POSTGRES_USER" \
+    PGDATABASE="$POSTGRES_DB" \
+    PGPASSWORD="$POSTGRES_PASSWORD" \
+    /opt/venv/bin/python /app/db/seed_data.py
+
 cd /app/backend
-/opt/venv/bin/uvicorn app.main:app --host 0.0.0.0 --port 7860 &
+/opt/venv/bin/uvicorn app.main:app --host 0.0.0.0 --port "${PORT:-7860}" &
 api_pid=$!
 
 wait -n "$postgres_pid" "$api_pid"
