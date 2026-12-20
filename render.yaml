@@ -1,0 +1,15 @@
+services:
+  - type: web
+    name: querymind
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /health
+    envVars:
+      - key: POSTGRES_PASSWORD
+        sync: false
+      - key: READONLY_DATABASE_PASSWORD
+        sync: false
+      - key: OPENROUTER_API_KEY
+        sync: false

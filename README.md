@@ -4,7 +4,7 @@ emoji: 📊
 colorFrom: blue
 colorTo: indigo
 sdk: docker
-app_port: 7860
+app_port: 10000
 pinned: false
 ---
 
@@ -147,7 +147,7 @@ QueryMind executes LLM-generated SQL, so protections are layered:
 
 ### Run as a Docker service (Render or Hugging Face Spaces)
 
-The Docker image builds and serves the frontend and API together with a local PostgreSQL database. PostgreSQL schema setup is safe to repeat, and demo data is seeded once; an interrupted seed is retried on the next start without leaving partial rows. FastAPI starts only after PostgreSQL is accepting authenticated connections and listens on the service's `PORT` (default `7860`). Database files are ephemeral unless the host is configured with persistent storage for PostgreSQL's data directory.
+The Docker image builds and serves the frontend and API together with a local PostgreSQL database. PostgreSQL schema setup is safe to repeat, and demo data is seeded once; an interrupted seed is retried on the next start without leaving partial rows. PostgreSQL listens only on the container's loopback interface at port `5432`; FastAPI starts after `pg_isready` confirms it is ready and listens on `0.0.0.0` using the service's `PORT` (default `10000`). Render checks FastAPI at `/health`; PostgreSQL is not exposed as a web-service port. Database files are ephemeral unless the host is configured with persistent storage for PostgreSQL's data directory.
 
 Set `OPENROUTER_API_KEY` as a secret in your hosting provider to enable natural-language queries. For production, also provide `POSTGRES_PASSWORD` and `READONLY_DATABASE_PASSWORD`; the application connection URLs are derived from these values unless explicitly set. Keep any explicitly configured `DATABASE_URL` and `READONLY_DATABASE_URL` pointed at this PostgreSQL database with matching credentials. The app and database can start without the OpenRouter key, but query generation requires it. The default model is the free OpenRouter model `z-ai/glm-5.3:free`; free model availability and rate limits are controlled by OpenRouter.
 

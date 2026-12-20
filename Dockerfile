@@ -36,6 +36,7 @@ ENV POSTGRES_USER=querymind \
     READONLY_DATABASE_PASSWORD=readonly_dev \
     PYTHONPATH=/app/backend
 
-EXPOSE 7860
+EXPOSE 10000
 
-CMD ["/usr/local/bin/start-space"]
+ENTRYPOINT ["/usr/local/bin/start-space"]
+CMD ["postgres"]
