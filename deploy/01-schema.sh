@@ -5,7 +5,7 @@ echo "[schema] Initializing database schema and read-only role..."
 
 # The official PostgreSQL entrypoint uses a Unix socket for first-run initialization.
 export PGHOST=/var/run/postgresql
-export PGPORT=5432
+export PGPORT=5433
 export PGUSER="${POSTGRES_USER}"
 export PGDATABASE="${POSTGRES_DB}"
 export PGPASSWORD="${POSTGRES_PASSWORD}"

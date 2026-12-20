@@ -7,8 +7,9 @@ services:
     dockerContext: .
     healthCheckPath: /health
     envVars:
+      # The postgres base image exposes 5432; Render routes HTTP to this port.
       - key: PORT
-        value: "10000"
+        value: "5432"
       - key: POSTGRES_PASSWORD
         sync: false
       - key: READONLY_DATABASE_PASSWORD

@@ -32,12 +32,13 @@ RUN chmod +x /docker-entrypoint-initdb.d/01-schema.sh \
 
 ENV POSTGRES_USER=querymind \
     POSTGRES_DB=querymind \
+    PGPORT=5433 \
     PYTHONPATH=/app/backend \
     PYTHONUNBUFFERED=1 \
     PORT=10000
 
-# The base image also advertises 5432. PostgreSQL is bound only to loopback.
-# Render must route HTTP to PORT, not PostgreSQL.
+# The postgres base exposes 5432, which Render uses for HTTP. PostgreSQL runs
+# privately on 5433; other hosts can use the default HTTP port 10000.
 EXPOSE 10000
 
 ENTRYPOINT ["/usr/local/bin/start-space"]

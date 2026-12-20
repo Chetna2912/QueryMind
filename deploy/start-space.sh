@@ -11,7 +11,7 @@ export POSTGRES_DB="${POSTGRES_DB:-querymind}"
 # Development defaults only. Set strong secrets in Render's environment.
 export POSTGRES_PASSWORD="${POSTGRES_PASSWORD:-querymind_dev}"
 export READONLY_DATABASE_PASSWORD="${READONLY_DATABASE_PASSWORD:-readonly_dev}"
-export PGPORT=5432
+export PGPORT=5433
 export PORT="${PORT:-10000}"
 export PYTHONUNBUFFERED=1
 
@@ -24,7 +24,7 @@ if ! [[ "$PORT" =~ ^[1-9][0-9]{0,4}$ ]] || (( PORT > 65535 )); then
     exit 64
 fi
 if [[ "$PORT" == "$PGPORT" ]]; then
-    echo "[startup] HTTP PORT must not be PostgreSQL's port 5432. Set PORT=10000 in Render." >&2
+    echo "[startup] HTTP PORT must not be PostgreSQL's internal port 5433." >&2
     exit 64
 fi
 
@@ -44,7 +44,7 @@ if os.environ["QUERYMIND_URL_ROLE"] == "readonly":
 else:
     user = os.environ["POSTGRES_USER"]
     password = os.environ["POSTGRES_PASSWORD"]
-print(f"postgresql://{quote(user, safe='')}:{quote(password, safe='')}@127.0.0.1:5432/{database}")
+print(f"postgresql://{quote(user, safe='')}:{quote(password, safe='')}@127.0.0.1:5433/{database}")
 PY
 }
 
@@ -73,8 +73,8 @@ trap cleanup EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
 
-log "Starting PostgreSQL on 127.0.0.1:5432 (internal only)."
-/usr/local/bin/docker-entrypoint.sh postgres -p 5432 -c listen_addresses=127.0.0.1 &
+log "Starting PostgreSQL on 127.0.0.1:5433 (internal only)."
+/usr/local/bin/docker-entrypoint.sh postgres -p 5433 -c listen_addresses=127.0.0.1 &
 postgres_pid=$!
 
 log "Waiting for PostgreSQL's final TCP listener (first-run initialization may take time)."
@@ -85,7 +85,7 @@ for ((attempt = 1; attempt <= 120; attempt++)); do
         exit 1
     fi
 
-    if pg_isready -h 127.0.0.1 -p 5432 -U "$POSTGRES_USER" -d "$POSTGRES_DB" -t 1 >/dev/null 2>&1; then
+    if pg_isready -h 127.0.0.1 -p 5433 -U "$POSTGRES_USER" -d "$POSTGRES_DB" -t 1 >/dev/null 2>&1; then
         postgres_ready=true
         break
     fi

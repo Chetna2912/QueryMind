@@ -3,7 +3,7 @@ set -Eeuo pipefail
 
 # Always seed the embedded PostgreSQL database, not an external host.
 export PGHOST=/var/run/postgresql
-export PGPORT=5432
+export PGPORT=5433
 export PGUSER="${POSTGRES_USER}"
 export PGDATABASE="${POSTGRES_DB}"
 export PGPASSWORD="${POSTGRES_PASSWORD}"
