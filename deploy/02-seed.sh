@@ -1,9 +1,13 @@
 #!/bin/bash
-set -e
+set -Eeuo pipefail
 
-export PGHOST="${PGHOST:-/var/run/postgresql}"
-export PGUSER="${PGUSER:-$POSTGRES_USER}"
-export PGDATABASE="${PGDATABASE:-$POSTGRES_DB}"
-export PGPASSWORD="${PGPASSWORD:-$POSTGRES_PASSWORD}"
+# Always seed the embedded PostgreSQL database, not an external host.
+export PGHOST=/var/run/postgresql
+export PGPORT=5432
+export PGUSER="${POSTGRES_USER}"
+export PGDATABASE="${POSTGRES_DB}"
+export PGPASSWORD="${POSTGRES_PASSWORD}"
 
-/opt/venv/bin/python /app/db/seed_data.py
+echo "[seed] Checking sample dataset..."
+/opt/venv/bin/python -u /app/db/seed_data.py
+echo "[seed] Dataset ready."

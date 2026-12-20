@@ -93,6 +93,7 @@ def connect(url: str):
     options = {}
     for parameter, environment_variable in (
         ("host", "PGHOST"),
+        ("port", "PGPORT"),
         ("user", "PGUSER"),
         ("dbname", "PGDATABASE"),
         ("password", "PGPASSWORD"),
@@ -100,6 +101,7 @@ def connect(url: str):
         value = os.getenv(environment_variable)
         if value:
             options[parameter] = value
+    options["connect_timeout"] = 10
     return psycopg2.connect(url, **options)
 
 
@@ -244,6 +246,7 @@ def seed_orders(
 
             n_items = random.choices([1, 2, 3, 4], weights=[0.55, 0.28, 0.12, 0.05], k=1)[0]
             chosen = random.sample(product_ids, k=min(n_items, len(product_ids)))
+            items_before = len(item_buffer)
             for pid in chosen:
                 trend = product_trend(pid, day, start)
                 # Bias quantity with trend — declining products appear less often / lower qty
@@ -253,7 +256,7 @@ def seed_orders(
                 unit = Decimal(str(round(price_map[pid] * random.uniform(0.95, 1.05), 2)))
                 item_buffer.append((order_idx, pid, qty, unit))
             # Ensure at least one line item
-            if not any(i[0] == order_idx for i in item_buffer):
+            if len(item_buffer) == items_before:
                 pid = random.choice(product_ids)
                 item_buffer.append((order_idx, pid, 1, Decimal(str(price_map[pid]))))
             order_idx += 1
@@ -303,7 +306,13 @@ def main() -> None:
     parser.add_argument("--url", default=DATABASE_URL)
     parser.add_argument("--customers", type=int, default=420)
     parser.add_argument("--months", type=int, default=14, help="Months of history ending today")
+    parser.add_argument(
+        "--reset-existing", action="store_true",
+        help="Permit replacing an incomplete, unmarked dataset (destructive).",
+    )
     args = parser.parse_args()
+    if args.customers < 1 or args.months < 1:
+        parser.error("--customers and --months must be positive")
 
     random.seed(42)
     end = date.today()
@@ -358,7 +367,13 @@ def main() -> None:
                 print("Existing dataset detected; preserving it.")
                 return
 
-            print("Wiping existing data...")
+            if any(existing_counts) and not args.reset_existing:
+                raise RuntimeError(
+                    "Partial existing data detected. Refusing to truncate existing tables. "
+                    "Back up the database and pass --reset-existing only if you intend to replace that data."
+                )
+
+            print("Preparing sample data tables...")
             wipe(cur)
             print("Seeding regions & categories...")
             region_ids = seed_regions(cur)
