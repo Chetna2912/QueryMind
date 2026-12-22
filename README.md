@@ -1,13 +1,3 @@
----
-title: QueryMind
-emoji: 📊
-colorFrom: blue
-colorTo: indigo
-sdk: docker
-app_port: 10000
-pinned: false
----
-
 # QueryMind
 
 **Ask your PostgreSQL database a question in plain English and get back SQL, charts, and insights.**
@@ -20,6 +10,9 @@ QueryMind is a working natural-language analytics app. A user types a question s
 ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-16-336791.svg)
 
 ---
+
+## Live Link
+https://query-mind-pearl.vercel.app/
 
 ## Table of Contents
 
